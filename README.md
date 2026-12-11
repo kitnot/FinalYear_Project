@@ -93,6 +93,7 @@ required folders, and starts the application.
 ### Manual installation
 
 ``` cmd
+git clone https://github.com/kitnot/FinalYear_Project
 cd /d "PATH_TO\SmartAttendance"
 python -m venv .venv
 .venv\Scripts\activate
