@@ -47,6 +47,17 @@ class Student(db.Model):
     )
 
 
+
+    guardian_name = db.Column(db.String(100))
+
+    guardian_phone = db.Column(db.String(20))
+
+    guardian_whatsapp = db.Column(db.String(20))
+
+    guardian_notifications_enabled = db.Column(
+        db.Boolean, nullable=False, default=False, server_default="0"
+    )
+
     face_encoding = db.Column(
         db.LargeBinary
     )

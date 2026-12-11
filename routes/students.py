@@ -15,6 +15,9 @@ from extensions import db
 from models.student import Student
 from models.face_embedding import FaceEmbedding
 from models.attendance import Attendance
+from models.notification import NotificationLog
+from utils.access import scoped_students_query, get_scoped_student_or_404
+from flask_login import current_user
 
 from face_engine.detector import FaceDetector
 from face_engine.recognizer import FaceRecognizer
@@ -85,7 +88,7 @@ def extract_feature(image_bytes):
 def index():
 
     all_students = (
-        Student.query
+        scoped_students_query()
         .order_by(Student.student_id.asc())
         .all()
     )
@@ -105,6 +108,10 @@ def index():
 def add_student():
 
     if request.method == "POST":
+
+        if not current_user.is_admin and current_user.class_section is None:
+            flash("Ask an administrator to assign your account to a class/section first.")
+            return redirect(url_for("students.index"))
 
         student_id = request.form.get(
             "student_id",
@@ -140,6 +147,7 @@ def add_student():
                 url_for("students.add_student")
             )
 
+        assigned_section = current_user.class_section if not current_user.is_admin else None
         student = Student(
 
             student_id=student_id,
@@ -156,20 +164,14 @@ def add_student():
                 ""
             ).strip(),
 
-            course=request.form.get(
-                "course",
-                ""
-            ).strip(),
+            guardian_name=request.form.get("guardian_name", "").strip(),
+            guardian_phone=request.form.get("guardian_phone", "").strip(),
+            guardian_whatsapp=request.form.get("guardian_whatsapp", "").strip(),
+            guardian_notifications_enabled=(request.form.get("guardian_notifications_enabled") == "yes"),
 
-            semester=request.form.get(
-                "semester",
-                ""
-            ).strip(),
-
-            division=request.form.get(
-                "division",
-                ""
-            ).strip()
+            course=(assigned_section.course if assigned_section else request.form.get("course", "").strip()),
+            semester=(assigned_section.semester if assigned_section else request.form.get("semester", "").strip()),
+            division=(assigned_section.division if assigned_section else request.form.get("division", "").strip())
         )
 
         db.session.add(student)
@@ -200,9 +202,7 @@ def add_student():
 @login_required
 def edit_student(student_id):
 
-    student = Student.query.get_or_404(
-        student_id
-    )
+    student = get_scoped_student_or_404(student_id)
 
     if request.method == "POST":
 
@@ -261,6 +261,11 @@ def edit_student(student_id):
             ""
         ).strip()
 
+        student.guardian_name = request.form.get("guardian_name", "").strip()
+        student.guardian_phone = request.form.get("guardian_phone", "").strip()
+        student.guardian_whatsapp = request.form.get("guardian_whatsapp", "").strip()
+        student.guardian_notifications_enabled = (request.form.get("guardian_notifications_enabled") == "yes")
+
         student.course = request.form.get(
             "course",
             ""
@@ -271,10 +276,16 @@ def edit_student(student_id):
             ""
         ).strip()
 
-        student.division = request.form.get(
-            "division",
-            ""
-        ).strip()
+        if current_user.is_admin:
+            student.division = request.form.get("division", "").strip()
+        else:
+            section = current_user.class_section
+            if section is None:
+                flash("Your account has no assigned class/section.")
+                return redirect(url_for("students.index"))
+            student.course = section.course
+            student.semester = section.semester
+            student.division = section.division
 
         db.session.commit()
 
@@ -303,9 +314,7 @@ def edit_student(student_id):
 @login_required
 def delete_student(student_id):
 
-    student = Student.query.get_or_404(
-        student_id
-    )
+    student = get_scoped_student_or_404(student_id)
 
     FaceEmbedding.query.filter_by(
         student_id=student.id
@@ -314,6 +323,15 @@ def delete_student(student_id):
     )
 
     Attendance.query.filter_by(
+        student_id=student.id
+    ).delete(
+        synchronize_session=False
+    )
+
+    # NotificationLog.student_id is NOT NULL. Remove this student's linked
+    # notification rows explicitly before deleting the student so SQLAlchemy
+    # does not try to set their foreign keys to NULL during relationship cleanup.
+    NotificationLog.query.filter_by(
         student_id=student.id
     ).delete(
         synchronize_session=False
@@ -342,9 +360,7 @@ def delete_student(student_id):
 @login_required
 def register_face(student_id):
 
-    student = Student.query.get_or_404(
-        student_id
-    )
+    student = get_scoped_student_or_404(student_id)
 
     count = FaceEmbedding.query.filter_by(
         student_id=student.id
@@ -368,9 +384,7 @@ def register_face(student_id):
 @login_required
 def capture_face(student_id):
 
-    student = Student.query.get_or_404(
-        student_id
-    )
+    student = get_scoped_student_or_404(student_id)
 
     image = request.files.get(
         "image"
@@ -428,6 +442,10 @@ def capture_face(student_id):
 )
 @login_required
 def import_class():
+
+    if not current_user.is_admin and current_user.class_section is None:
+        flash("Ask an administrator to assign your account to a class/section first.")
+        return redirect(url_for("students.index"))
 
     if request.method == "GET":
 
@@ -629,6 +647,7 @@ def import_class():
 
                 continue
 
+            assigned_section = current_user.class_section if not current_user.is_admin else None
             student = Student(
 
                 student_id=student_id,
@@ -645,20 +664,9 @@ def import_class():
                     ""
                 ),
 
-                course=cleaned.get(
-                    "course",
-                    ""
-                ),
-
-                semester=cleaned.get(
-                    "semester",
-                    ""
-                ),
-
-                division=cleaned.get(
-                    "division",
-                    ""
-                )
+                course=(assigned_section.course if assigned_section else cleaned.get("course", "")),
+                semester=(assigned_section.semester if assigned_section else cleaned.get("semester", "")),
+                division=(assigned_section.division if assigned_section else cleaned.get("division", ""))
             )
 
             db.session.add(
@@ -710,7 +718,7 @@ def batch_face_registration():
     data = []
 
     all_students = (
-        Student.query
+        scoped_students_query()
         .order_by(Student.student_id.asc())
         .all()
     )

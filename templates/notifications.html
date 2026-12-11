@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Parent Alerts - Smart Attendance</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head>
+<body>
+<nav><h2>Smart Attendance</h2><div><a href="{{ url_for('dashboard.index') }}">Dashboard</a> &nbsp; <a href="{{ url_for('admin.index') }}">Admin Control</a> &nbsp; <a href="{{ url_for('auth.logout') }}">Logout</a></div></nav>
+<div class="dashboard">
+  <div class="page-header"><div><h1>Parent Absence Alerts</h1><p>Daily absence alerts and seven-consecutive-working-day alerts.</p></div></div>
+  <div class="card"><h2>Parent alerts: manual WhatsApp</h2>
+    <p>Absence alerts are generated inside this dashboard. No Twilio or Meta API credentials are required and no message is sent automatically.</p>
+    <p>For eligible students with guardian notifications enabled and a guardian number saved, use <strong>Open WhatsApp</strong> in the notification history. WhatsApp opens with the message prefilled; an administrator must review it and press Send.</p>
+    <p>In-app alerts are recorded even when a guardian number is missing or notifications are not enabled, so the admin can see the absence and update student details.</p>
+  </div>
+  <div class="card"><h2>Finalize attendance for a class</h2><p>Finalize only after attendance for that class and date has been checked. The system treats students without a Present record as absent for that finalized class-day.</p>
+    <form method="post" action="{{ url_for('notifications.finalize_day') }}" class="admin-form-grid">
+      <input type="date" name="date" value="{{ today or '' }}" required>
+      <input name="course" placeholder="Course (e.g. BSc IT)" required>
+      <input name="semester" placeholder="Semester (e.g. VI)" required>
+      <input name="division" placeholder="Division (e.g. A)" required>
+      <button type="submit">Finalize Class Day</button>
+    </form>
+  </div>
+  <div class="card"><h2>Add College Holiday</h2><form method="post" action="{{ url_for('notifications.add_holiday') }}" class="admin-form-grid"><input type="date" name="date" required><input name="name" placeholder="Holiday name" required><button type="submit">Save Holiday</button></form></div>
+  <div class="card"><h2>Process alerts</h2><p>Processes finalized class-days and creates in-app alerts plus optional WhatsApp click-to-chat links. It does not send messages automatically. Safe to run again: duplicate alerts are prevented.</p><form method="post" action="{{ url_for('notifications.process_now') }}"><button type="submit">Process Finalized Absences Now</button></form></div>
+  <div class="card"><h2>Recent finalized class-days</h2><div class="table-container"><table><thead><tr><th>Date</th><th>Course</th><th>Semester</th><th>Division</th><th>Processed</th></tr></thead><tbody>{% for item in finalizations %}<tr><td>{{ item.date }}</td><td>{{ item.course }}</td><td>{{ item.semester }}</td><td>{{ item.division }}</td><td>{{ item.processed_at or 'Pending' }}</td></tr>{% else %}<tr><td colspan="5">No finalized class-days yet.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card"><h2>Notification history</h2><div class="table-container"><table><thead><tr><th>Created</th><th>Student</th><th>Date</th><th>Alert</th><th>Channel</th><th>Recipient</th><th>Status</th><th>Attempts / Error</th><th>Action</th></tr></thead><tbody>
+  {% for log in logs %}<tr><td>{{ log.created_at }}</td><td>{{ log.student.name if log.student else 'Deleted student' }}</td><td>{{ log.attendance_date }}</td><td>{{ log.alert_type }}</td><td>{{ log.channel }}</td><td>{{ log.recipient }}</td><td>{{ log.status }}</td><td>{{ log.attempts }}{% if log.error %}<br>{{ log.error }}{% endif %}</td><td>{% if log.channel == 'whatsapp_manual' and whatsapp_links.get(log.id) %}<a class="button" href="{{ whatsapp_links.get(log.id) }}" target="_blank" rel="noopener noreferrer">Open WhatsApp</a>{% elif log.channel == 'in_app' %}<span>In-app alert</span>{% elif log.status == 'failed' or log.status == 'queued' %}<form method="post" action="{{ url_for('notifications.retry', log_id=log.id) }}"><button type="submit">Review</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="9">No notifications yet.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+</div></body></html>

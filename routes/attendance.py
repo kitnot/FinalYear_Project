@@ -5,7 +5,7 @@ from flask import (
     jsonify
 )
 
-from flask_login import login_required
+from flask_login import login_required, current_user
 
 from extensions import db
 
@@ -103,14 +103,18 @@ def index():
 
     today = date.today()
 
-    records = (
-        Attendance.query
-        .filter_by(date=today)
-        .order_by(Attendance.time.desc())
-        .all()
-    )
-
-    total_students = Student.query.count()
+    query = Attendance.query.join(Student).filter(Attendance.date == today)
+    student_query = Student.query
+    if not current_user.is_admin:
+        section = current_user.class_section
+        if section is None:
+            query = query.filter(Student.id == -1)
+            student_query = student_query.filter(Student.id == -1)
+        else:
+            query = query.filter(Student.course == section.course, Student.semester == section.semester, Student.division == section.division)
+            student_query = student_query.filter(Student.course == section.course, Student.semester == section.semester, Student.division == section.division)
+    records = query.order_by(Attendance.time.desc()).all()
+    total_students = student_query.count()
 
     present_count = len(
         {
@@ -137,6 +141,14 @@ def index():
 )
 @login_required
 def recognize():
+
+    if not current_user.is_admin and current_user.class_section is None:
+        return jsonify(
+            success=False,
+            recognized=False,
+            marked=False,
+            message="Your account has no assigned class/section. Contact the administrator."
+        ), 403
 
     frame, error = decode_image()
 
@@ -171,8 +183,8 @@ def recognize():
         # LOAD REGISTERED FACES
         # ----------------------------------------------------
 
-        registered_faces = (
-            load_registered_faces()
+        registered_faces = load_registered_faces(
+            None if current_user.is_admin else current_user.class_section
         )
 
         if not registered_faces:
@@ -249,17 +261,20 @@ def recognize():
                 student_id
             ] = 0
 
-            total_students = Student.query.count()
+            student_query = Student.query
+            if not current_user.is_admin:
+                section = current_user.class_section
+                student_query = student_query.filter(Student.id == -1) if section is None else student_query.filter(Student.course == section.course, Student.semester == section.semester, Student.division == section.division)
+            total_students = student_query.count()
 
-            present_count = len(
-                {
-                    record.student_id
-                    for record in
-                    Attendance.query.filter_by(
-                        date=date.today()
-                    ).all()
-                }
-            )
+            present_query = Attendance.query.join(Student).filter(Attendance.date == date.today())
+            if not current_user.is_admin:
+                section = current_user.class_section
+                if section is None:
+                    present_query = present_query.filter(Student.id == -1)
+                else:
+                    present_query = present_query.filter(Student.course == section.course, Student.semester == section.semester, Student.division == section.division)
+            present_count = len({record.student_id for record in present_query.all()})
 
             return jsonify(
 
@@ -383,15 +398,18 @@ def recognize():
         # UPDATE COUNTERS
         # ----------------------------------------------------
 
-        total_students = Student.query.count()
-
-        today_records = (
-            Attendance.query
-            .filter_by(
-                date=now.date()
-            )
-            .all()
-        )
+        student_query = Student.query
+        attendance_query = Attendance.query.join(Student).filter(Attendance.date == now.date())
+        if not current_user.is_admin:
+            section = current_user.class_section
+            if section is None:
+                student_query = student_query.filter(Student.id == -1)
+                attendance_query = attendance_query.filter(Student.id == -1)
+            else:
+                student_query = student_query.filter(Student.course == section.course, Student.semester == section.semester, Student.division == section.division)
+                attendance_query = attendance_query.filter(Student.course == section.course, Student.semester == section.semester, Student.division == section.division)
+        total_students = student_query.count()
+        today_records = attendance_query.all()
 
         present_count = len(
             {

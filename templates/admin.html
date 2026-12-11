@@ -74,6 +74,8 @@
             <h1>
                 Admin Control
             </h1>
+<p><a href="{{ url_for('notifications.index') }}">Parent Alerts &amp; Notification History</a></p>
+
 
             <p>
                 Manage application users and permissions.
@@ -129,6 +131,12 @@
 
                 </select>
 
+                <select name="class_section_id">
+                    <option value="">No class (admins only)</option>
+                    {% for section in classes %}
+                    <option value="{{ section.id }}">{{ section.display_name }}</option>
+                    {% endfor %}
+                </select>
                 <button type="submit">
                     Create User
                 </button>
@@ -140,6 +148,36 @@
     </div>
 
 
+
+    <!-- CLASS / SECTION MANAGEMENT -->
+    <div class="card">
+        <h2>Class &amp; Section Management</h2>
+        <form method="POST" action="{{ url_for('admin.create_class') }}">
+            <div class="admin-form-grid">
+                <input type="text" name="name" placeholder="Class name (e.g. BScIT-Sem6-A)" required>
+                <input type="text" name="course" placeholder="Course (e.g. BScIT)" required>
+                <input type="text" name="semester" placeholder="Semester (e.g. VI)" required>
+                <input type="text" name="division" placeholder="Division (e.g. A)" required>
+                <button type="submit">Create Class / Section</button>
+            </div>
+        </form>
+        {% if classes %}
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Name</th><th>Course</th><th>Semester</th><th>Division</th><th>Assigned Users</th><th>Action</th></tr></thead>
+                <tbody>
+                {% for section in classes %}
+                <tr>
+                    <td>{{ section.name }}</td><td>{{ section.course }}</td><td>{{ section.semester }}</td><td>{{ section.division }}</td>
+                    <td>{{ section.assigned_users|length }}</td>
+                    <td><form method="POST" action="{{ url_for('admin.delete_class', section_id=section.id) }}" onsubmit="return confirm('Delete this class/section?');"><button type="submit" class="edit-button">Delete Class</button></form></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
 
     <!-- USERS -->
 
@@ -164,6 +202,10 @@
 
                         <th>
                             Role
+                        </th>
+
+                        <th>
+                            Assigned Class
                         </th>
 
                         <th>
@@ -233,6 +275,17 @@
 
 
                         <td>
+                            <form method="POST" action="{{ url_for('admin.assign_class', user_id=user.id) }}">
+                                <select name="class_section_id" onchange="this.form.submit()" {% if user.id == current_user.id %}disabled{% endif %}>
+                                    {% if user.role == 'admin' %}<option value="">No class (admin)</option>{% else %}<option value="">Select class</option>{% endif %}
+                                    {% for section in classes %}
+                                    <option value="{{ section.id }}" {% if user.class_section_id == section.id %}selected{% endif %}>{{ section.display_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                        </td>
+
+                        <td>
 
                             {% if user.active %}
 
@@ -277,6 +330,10 @@
 
                                 </button>
 
+                            </form>
+
+                            <form method="POST" action="{{ url_for('admin.delete_user', user_id=user.id) }}" style="display:inline;" onsubmit="return confirm('Remove this user? They will lose access, and historical records will be preserved.');">
+                                <button type="submit" class="edit-button">Remove</button>
                             </form>
 
                             {% else %}

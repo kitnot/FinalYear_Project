@@ -93,7 +93,6 @@ required folders, and starts the application.
 ### Manual installation
 
 ``` cmd
-git clone https://github.com/kitnot/FinalYear_Project
 cd /d "PATH_TO\SmartAttendance"
 python -m venv .venv
 .venv\Scripts\activate
@@ -320,3 +319,36 @@ packages, OpenCV components, and model files used by the project.
 **Backend:** Python + Flask\
 **Database:** SQLite\
 **Computer Vision:** OpenCV YuNet + SFace
+
+
+## Parent absence alerts (in-app + manual WhatsApp)
+
+The project creates in-app absence alerts and WhatsApp click-to-chat links. It does not automatically send messages and does not require Twilio or Meta API credentials. Existing attendance history and class-based access controls are retained.
+
+### How to use
+
+1. Run `pip install -r requirements.txt` and `python app.py`.
+2. Open **Admin Control -> Parent Alerts**.
+3. In the student's Add/Edit form, enter the guardian phone or WhatsApp number with country code (for example `+91...`). Enable guardian notifications if the WhatsApp button should be offered.
+4. Finalize attendance for the correct course, semester, division, and date only after checking the attendance records.
+5. The system creates an in-app alert for each absent student. If guardian notifications are enabled and a guardian number exists, it also creates a **Open WhatsApp** action.
+6. Click **Open WhatsApp**, review the prefilled message, and press **Send** in WhatsApp. Nothing is sent until a person presses Send.
+
+Daily alerts are created for finalized working days. A separate alert is created when the student reaches seven consecutive finalized college working days absent; weekends and holidays configured in the admin page are excluded. The system prevents duplicate alert records when processing is rerun.
+
+### Important
+
+- Missing attendance records are treated as absent only after that class-day is finalized.
+- In-app alerts are recorded even if guardian contact details or consent are missing, so the admin can follow up. The WhatsApp action is only offered when guardian notifications are enabled and a phone number is present.
+- Existing notification logs from earlier provider-based versions are preserved; old SMS/Meta records remain historical records and are not sent by this version.
+- No SMS is sent automatically in this version. WhatsApp requires an administrator to review and send manually.
+- For unattended daily processing, configure Windows Task Scheduler to run the project's documented `process-parent-alerts` command after attendance is finalized. Do not create duplicate scheduled tasks.
+
+### Cumulative features retained
+
+- Admin user removal by deactivation, class/section creation, and assignment.
+- Class-scoped access controls for student, attendance, dashboard, and report workflows.
+- Existing facial-recognition workflow and attendance history.
+- Guardian contact and consent fields.
+- Daily and seven-consecutive-working-day absence alerts.
+- Notification history, holiday configuration, and duplicate prevention.

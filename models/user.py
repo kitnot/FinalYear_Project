@@ -38,6 +38,14 @@ class User(
         default=True
     )
 
+    class_section_id = db.Column(
+        db.Integer,
+        db.ForeignKey("class_section.id"),
+        nullable=True
+    )
+
+    class_section = db.relationship("ClassSection", backref="assigned_users")
+
     created_at = db.Column(
         db.DateTime,
         server_default=db.func.now()

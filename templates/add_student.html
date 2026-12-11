@@ -124,6 +124,20 @@
 
 
 
+            <label>Parent / Guardian Name</label>
+            <input type="text" name="guardian_name" value="{{ student.guardian_name if student is defined and student.guardian_name else '' }}" placeholder="Parent or guardian full name">
+
+            <label>Parent / Guardian Mobile (SMS)</label>
+            <input type="tel" name="guardian_phone" value="{{ student.guardian_phone if student is defined and student.guardian_phone else '' }}" placeholder="+919876543210">
+
+            <label>Parent WhatsApp Number (optional)</label>
+            <input type="tel" name="guardian_whatsapp" value="{{ student.guardian_whatsapp if student is defined and student.guardian_whatsapp else '' }}" placeholder="+919876543210">
+
+            <label style="display:flex;gap:8px;align-items:center;margin:12px 0;">
+                <input type="checkbox" name="guardian_notifications_enabled" value="yes" {% if student is defined and student.guardian_notifications_enabled %}checked{% endif %} style="width:auto;">
+                Parent/guardian has consented to automated absence alerts
+            </label>
+
             <label>
                 Course
             </label>

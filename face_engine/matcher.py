@@ -14,7 +14,7 @@ recognizer = FaceRecognizer()
 COSINE_THRESHOLD = 0.363
 
 
-def load_registered_faces():
+def load_registered_faces(class_section=None):
 
     records = (
         FaceEmbedding.query
@@ -24,7 +24,11 @@ def load_registered_faces():
         )
         .all()
     )
-
+    if class_section is not None:
+        records = [r for r in records if r.student and
+                   r.student.course == class_section.course and
+                   r.student.semester == class_section.semester and
+                   r.student.division == class_section.division]
 
     registered_faces = []
 
